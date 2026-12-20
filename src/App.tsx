@@ -2192,6 +2192,7 @@ function App() {
       if (import.meta.env.VITE_SUPABASE_URL && (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY)) {
         rememberPendingRun(next.challenge.date, {
           placementTicks: next.placementTicks, height: heightOf(next), perfects: next.perfects,
+          usedNarrowSnap: next.usedNarrowSnap,
         })
       }
       const { record, firstToday } = saveClimb(next.challenge.date)
@@ -2394,7 +2395,7 @@ function App() {
         setPlayerName(player.name)
       }
 
-      const result = await api.submitDailyScore(finishedGame.challenge.date, finishedGame.placementTicks)
+      const result = await api.submitDailyScore(finishedGame.challenge.date, finishedGame)
       if (runIdRef.current === submissionRunId) {
         setSubmissionStatus(result.personalBest ? 'saved' : 'not-best')
       }

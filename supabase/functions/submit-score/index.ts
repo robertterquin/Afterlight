@@ -5,13 +5,14 @@ import { verifyRun } from "../_shared/verify-run.ts"
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 }
 
 const json = (body: Record<string, unknown>, status = 200) =>
   Response.json(body, { status, headers: corsHeaders })
 
 const submit = withSupabase({ auth: "user" }, async (req, ctx) => {
+  if (req.method === "GET") return json({ narrowSnap: true }, 200)
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405)
 
   const playerId = ctx.userClaims?.id

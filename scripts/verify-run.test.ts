@@ -49,6 +49,56 @@ test('a run that ends in a miss still counts up to the stone that fell', () => {
   assert.equal(run.height, 3)
 })
 
+test('a narrow perfect keeps the run alive and replays through the next drop', () => {
+  for (const offset of [-5, 5]) {
+    const game = play([-170, offset, 0])
+    assert.equal(game.stack[1].width, 50)
+    assert.equal(game.phase, 'playing')
+    assert.deepEqual(game.stack[2], game.stack[1])
+    assert.equal(game.perfectStreak, 2)
+    assert.equal(game.usedNarrowSnap, true)
+    const run = accepted(verify({ challengeDate: DAY, placementTicks: game.placementTicks }))
+    assert.equal(run.height, 3)
+    assert.deepEqual(run.towerProfile.perfectLevels, [2, 3])
+    assert.deepEqual(run.towerProfile.blocks, game.stack)
+  }
+})
+
+test('the perfect window takes priority over minimum overlap on either side at every speed', () => {
+  const base = startGame(createGame())
+  for (const [speed, tolerance] of [[300, 8], [660, 11]]) {
+    for (const width of [48, 50, 55, 60, 220]) {
+      const support = { x: 390, width }
+      for (let offset = -20; offset <= 20; offset++) {
+        const next = placeBlock({
+          ...base, speed, stack: [support], moving: { x: support.x + offset, width, direction: 1 },
+        })
+        const perfect = Math.abs(offset) <= tolerance
+        const overlap = width - Math.abs(offset)
+        const label = `speed ${speed}, width ${width}, offset ${offset}`
+        assert.equal(next.lastDropWasPerfect, perfect, label)
+        assert.equal(next.usedNarrowSnap, perfect && overlap < 48, label)
+        assert.equal(next.phase, perfect || overlap >= 48 ? 'playing' : 'over', label)
+        if (perfect) {
+          assert.deepEqual(next.stack.at(-1), support, label)
+          assert.equal(next.fallingPieces.length, 0, label)
+        }
+      }
+    }
+  }
+})
+
+test('a narrow landing outside the perfect window still ends the run', () => {
+  for (const offset of [-10, 10]) {
+    const game = play([-170, offset])
+    assert.equal(game.phase, 'over')
+    assert.equal(heightOf(game), 1)
+    const run = accepted(verify({ challengeDate: DAY, placementTicks: game.placementTicks }))
+    assert.equal(run.height, 1)
+    assert.equal(run.perfects, 0)
+  }
+})
+
 test('a perfect streak counts every perfect and grows the stone on the fifth', () => {
   const game = play([0, 0, 0, 0, 0, 0, 0])
   const run = accepted(verify({ challengeDate: DAY, placementTicks: game.placementTicks }))

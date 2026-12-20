@@ -49,6 +49,7 @@ export type GameState = {
   placementTicks: number[]
   perfects: number
   perfectStreak: number
+  usedNarrowSnap: boolean
   lastDropWasPerfect: boolean
   lastDropGrew: boolean
 }
@@ -116,6 +117,7 @@ export const createGame = (challenge = createDailyChallenge()): GameState => ({
   placementTicks: [],
   perfects: 0,
   perfectStreak: 0,
+  usedNarrowSnap: false,
   lastDropWasPerfect: false,
   lastDropGrew: false,
 })
@@ -167,8 +169,11 @@ export const placeBlock = (game: GameState): GameState => {
     game.moving.x + game.moving.width,
   )
   const overlap = overlapRight - overlapLeft
+  const previousCenter = previous.x + previous.width / 2
+  const movingCenter = game.moving.x + game.moving.width / 2
+  const perfect = Math.abs(previousCenter - movingCenter) <= perfectToleranceAtSpeed(game.speed)
 
-  if (overlap < MINIMUM_WIDTH) {
+  if (!perfect && overlap < MINIMUM_WIDTH) {
     return {
       ...game,
       phase: 'over',
@@ -187,9 +192,6 @@ export const placeBlock = (game: GameState): GameState => {
     }
   }
 
-  const previousCenter = previous.x + previous.width / 2
-  const movingCenter = game.moving.x + game.moving.width / 2
-  const perfect = Math.abs(previousCenter - movingCenter) <= perfectToleranceAtSpeed(game.speed)
   const perfectStreak = perfect ? game.perfectStreak + 1 : 0
   const growth = perfectStreak < PERFECTS_TO_AWAKEN
     ? 0
@@ -246,6 +248,7 @@ export const placeBlock = (game: GameState): GameState => {
     placementTicks,
     perfects: game.perfects + Number(perfect),
     perfectStreak,
+    usedNarrowSnap: game.usedNarrowSnap || (perfect && overlap < MINIMUM_WIDTH),
     lastDropWasPerfect: perfect,
     lastDropGrew,
     moving: { x: nextX, width: landed.width, direction },

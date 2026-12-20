@@ -16,7 +16,7 @@ Players stack moving stones to raise a beacon tower on an island in an open sea.
 - On landing, only the part that overlaps the stone below stays. The overhang breaks off and falls.
 - A drop is **perfect** when its centre is within 8 units of the stone below. At higher speeds the window widens to the distance the stone moves in one simulation tick, so fast drops stay fair. A perfect drop snaps exactly into place, and nothing breaks off.
 - **Growing the stone:** the 5th perfect drop in a row makes the next stone 32 units wider. Each further perfect in the same streak adds 18 more, up to 340 units. A non-perfect drop resets the streak.
-- **Missing:** if the overlap is under 48 units, the stone falls and the run ends. That stone doesn't count, and neither does the foundation stone.
+- A perfect landing snaps into place before the game checks the minimum overlap. Outside the perfect window, an overlap under 48 units ends the run. The fallen stone and the foundation do not count toward height.
 - **Score:** height, the number of stones placed. Retries are unlimited, and only each player's best run of the day counts.
 - **Tuning values:**
   - the playfield is 1,000 units wide, and stones move between 90 and 910

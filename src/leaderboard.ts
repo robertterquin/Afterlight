@@ -86,8 +86,17 @@ export async function savePlayerName(userId: string, displayName: string) {
   return data.display_name
 }
 
-export async function submitDailyScore(challengeDate: string, placementTicks: number[]) {
-  const { data, error } = await requireSupabase().functions.invoke('submit-score', {
+type ScoreReplay = { placementTicks: number[]; usedNarrowSnap?: boolean }
+
+export async function submitDailyScore(challengeDate: string, { placementTicks, usedNarrowSnap }: ScoreReplay) {
+  const client = requireSupabase()
+  if (usedNarrowSnap) {
+    const rules = await client.functions.invoke('submit-score', { method: 'GET' })
+    if (rules.error || rules.data?.narrowSnap !== true) {
+      throw new Error('The board couldn’t verify this narrow landing yet. Retry score sync later.')
+    }
+  }
+  const { data, error } = await client.functions.invoke('submit-score', {
     body: { challengeDate, placementTicks },
   })
   if (!error && data?.accepted === true) {
@@ -110,6 +119,6 @@ export async function submitDailyScore(challengeDate: string, placementTicks: nu
 export async function retryPendingRuns(currentTicks: number[] | null, currentDate: string) {
   for (const [challengeDate, run] of Object.entries(readPendingRuns())) {
     if (challengeDate === currentDate && JSON.stringify(run.placementTicks) === JSON.stringify(currentTicks)) continue
-    await submitDailyScore(challengeDate, run.placementTicks).catch(() => undefined)
+    await submitDailyScore(challengeDate, run).catch(() => undefined)
   }
 }

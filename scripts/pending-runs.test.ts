@@ -37,6 +37,13 @@ test('a delayed confirmation only removes the run it belongs to', () => {
   assert.equal(stored, null)
 })
 
+test('a queued run remembers that it needs the narrow landing verifier', () => {
+  const run = { ...better, usedNarrowSnap: true }
+  rememberPendingRun(day, run)
+  rememberPendingRun(day, first)
+  assert.deepEqual(readPendingRuns()[day], run)
+})
+
 test('malformed history cannot prevent replaying an older saved score', () => {
   const legacy = { height: 1, placementTicks: [60] }
   stored = JSON.stringify({ [day]: legacy, '2026-11-12': null, '2026-11-11': { height: 5 } })

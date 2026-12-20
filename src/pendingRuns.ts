@@ -1,5 +1,5 @@
 const KEY = 'afterlight.pendingRuns'
-type PendingRun = { placementTicks: number[]; height: number; perfects?: number }
+type PendingRun = { placementTicks: number[]; height: number; perfects?: number; usedNarrowSnap?: boolean }
 type PendingRuns = Record<string, PendingRun>
 
 export function readPendingRuns(): PendingRuns {
@@ -25,7 +25,7 @@ function writePendingRuns(runs: PendingRuns) {
   }
 }
 
-export function rememberPendingRun(date: string, run: Required<PendingRun>) {
+export function rememberPendingRun(date: string, run: PendingRun & { perfects: number }) {
   const runs = readPendingRuns()
   const best = runs[date]
   if (best && (best.height > run.height || (best.height === run.height && (best.perfects ?? best.height) >= run.perfects))) return
