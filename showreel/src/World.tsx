@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { interpolate } from 'remotion'
 import { blendColor, type DailyEdition, type StonePalette } from './editions.ts'
 import { BLOCK_HEIGHT, DROPS, dropIndexAt, movingAt, stackAt, type Block } from './run.ts'
-import { CELEBRATIONS, clamp, EASE, OVERSCAN, perfectsAt, smoothstep, SPRINGS, springAt, type Layout } from './layout.ts'
+import { bounds, CELEBRATIONS, clamp, EASE, OVERSCAN, perfectsAt, smoothstep, SPRINGS, springAt, type Layout } from './layout.ts'
 
 const BLOCK_BEVEL = 10
 const BLOCK_FACE_HEIGHT = BLOCK_HEIGHT - BLOCK_BEVEL
@@ -27,18 +27,12 @@ function cloudPuff(x: number, y: number, width: number) {
 const islandTopPath = (groundY: number) =>
   `M240 ${groundY - 14}q46-45 108-32 55-49 118-24 61-46 122-10 71-25 124 21 60 5 88 45-44 19-104 10-66 23-122 4-67 22-127 3-74 22-123-1-42 10-84-16z`
 
-export function lensGeometry(block: Block, y: number) {
+function lensGeometry(block: Block, y: number) {
   const width = Math.min(14, Math.max(7, block.width * 0.075))
   const height = Math.min(30, Math.max(18, BLOCK_FACE_HEIGHT * 0.52))
   const x = block.x + block.width / 2 - width / 2
   const lensY = y + BLOCK_BEVEL + (BLOCK_FACE_HEIGHT - height) / 2
   return { x, y: lensY, width, height, centerX: x + width / 2, centerY: lensY + height / 2 }
-}
-
-export function bounds(layout: Layout, extra = 1) {
-  const padX = layout.Vw * OVERSCAN * extra
-  const padY = layout.Vh * OVERSCAN * extra
-  return { left: layout.x0 - padX, right: layout.x0 + layout.Vw + padX, top: -padY, bottom: layout.Vh + padY }
 }
 
 const top = -2600

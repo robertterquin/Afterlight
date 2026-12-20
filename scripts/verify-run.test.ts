@@ -60,6 +60,17 @@ test('a perfect streak counts every perfect and grows the stone on the fifth', (
   assert.ok(widths[6]! > widths[5]!, 'each perfect after that grows it again')
 })
 
+test('wind changes actual speed in five-floor bands and respects the speed cap', () => {
+  const climb = (height: number) => play(Array(height).fill(0))
+  assert.equal(climb(4).speed, 300)
+  const windy = [5, 10, 15].map(climb).find((game) => game.windPercent !== 0)!
+  assert.ok(windy)
+  const height = heightOf(windy)
+  assert.equal(windy.speed, 300 * 1.05 ** (height / 5) * (1 + windy.windPercent / 100))
+  assert.equal(climb(height + 4).speed, windy.speed)
+  assert.equal(climb(100).speed, 660)
+})
+
 test('a long climb replays exactly, past the speed-ups and wind changes', () => {
   const offsets = Array.from({ length: 60 }, (_, index) => (index % 7 === 3 ? 14 : 0))
   const game = play(offsets)

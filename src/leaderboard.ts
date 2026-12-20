@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { ensureAnonymousUser, supabase } from './supabase'
+import { forgetPendingRun, readPendingRuns } from './pendingRuns'
 
 export const isConfigured = () => Boolean(supabase)
 
@@ -85,44 +86,11 @@ export async function savePlayerName(userId: string, displayName: string) {
   return data.display_name
 }
 
-const PENDING_RUNS_KEY = 'afterlight.pendingRuns'
-type PendingRuns = Record<string, { placementTicks: number[]; height: number }>
-
-function readPendingRuns(): PendingRuns {
-  try {
-    const runs = JSON.parse(window.localStorage.getItem(PENDING_RUNS_KEY) ?? '{}')
-    return runs && typeof runs === 'object' && !Array.isArray(runs) ? runs : {}
-  } catch {
-    return {}
-  }
-}
-
-function writePendingRuns(runs: PendingRuns) {
-  try {
-    if (Object.keys(runs).length > 0) window.localStorage.setItem(PENDING_RUNS_KEY, JSON.stringify(runs))
-    else window.localStorage.removeItem(PENDING_RUNS_KEY)
-  } catch {
-  }
-}
-
-export function rememberPendingRun(challengeDate: string, placementTicks: number[], height: number) {
-  const runs = readPendingRuns()
-  if ((runs[challengeDate]?.height ?? -1) >= height) return
-  writePendingRuns({ ...runs, [challengeDate]: { placementTicks, height } })
-}
-
-function forgetPendingRun(challengeDate: string, placementTicks: number[]) {
-  const runs = readPendingRuns()
-  if (JSON.stringify(runs[challengeDate]?.placementTicks) !== JSON.stringify(placementTicks)) return
-  delete runs[challengeDate]
-  writePendingRuns(runs)
-}
-
 export async function submitDailyScore(challengeDate: string, placementTicks: number[]) {
   const { data, error } = await requireSupabase().functions.invoke('submit-score', {
     body: { challengeDate, placementTicks },
   })
-  if (!error) {
+  if (!error && data?.accepted === true) {
     forgetPendingRun(challengeDate, placementTicks)
     return data as ScoreSubmission
   }
@@ -133,11 +101,15 @@ export async function submitDailyScore(challengeDate: string, placementTicks: nu
     const body = await (error.context as Response).json().catch(() => null)
     throw new Error(typeof body?.error === 'string' ? body.error : 'This run could not be verified.')
   }
-  throw new Error('Could not sync · saved on this device and will retry on your next visit.')
+  const saved = readPendingRuns()[challengeDate]
+  throw new Error(saved && JSON.stringify(saved.placementTicks) === JSON.stringify(placementTicks)
+    ? 'Could not sync · saved on this device and will retry on your next visit.'
+    : 'Could not sync this run. Please try again.')
 }
 
-export async function retryPendingRuns() {
+export async function retryPendingRuns(currentTicks: number[] | null, currentDate: string) {
   for (const [challengeDate, run] of Object.entries(readPendingRuns())) {
+    if (challengeDate === currentDate && JSON.stringify(run.placementTicks) === JSON.stringify(currentTicks)) continue
     await submitDailyScore(challengeDate, run.placementTicks).catch(() => undefined)
   }
 }

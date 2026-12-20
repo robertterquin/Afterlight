@@ -2,9 +2,8 @@ import { useMemo } from 'react'
 import { interpolate } from 'remotion'
 import { brightestStar, zodiacForDate } from '../../src/zodiac.ts'
 import { blendColor, type DailyEdition } from './editions.ts'
-import { clamp, EASE, MATCH_CUT, smoothstep, type Layout } from './layout.ts'
+import { bounds, clamp, EASE, MATCH_CUT, smoothstep, type Layout } from './layout.ts'
 import { DATE, floorFrame } from './run.ts'
-import { bounds } from './World.tsx'
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 

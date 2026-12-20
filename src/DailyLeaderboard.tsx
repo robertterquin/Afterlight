@@ -14,8 +14,6 @@ type Props = {
   onClose: () => void
 }
 
-const resetTime = new Date(Date.UTC(2000, 0, 1)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
 type TowerGlyphFloor = {
   level: number
   width: number
@@ -163,6 +161,8 @@ export const Leaderboard = memo(function Leaderboard({
   const [draftName, setDraftName] = useState(playerName)
   const [nameError, setNameError] = useState<string | null>(null)
   const [expandedRank, setExpandedRank] = useState<number | null>(null)
+  const resetTime = new Date(Date.parse(challengeDate) + 86_400_000)
+    .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const topTen = entries.filter((entry) => entry.rank <= 10)
   const personalEntry = entries.find((entry) => entry.is_you && entry.rank > 10)
 
@@ -250,7 +250,7 @@ export const Leaderboard = memo(function Leaderboard({
                     onChange={(event) => setDraftName(event.target.value)}
                     minLength={3}
                     maxLength={18}
-                    pattern="[A-Za-z0-9 _-]{3,18}"
+                    pattern="[A-Za-z0-9 _\-]{3,18}"
                     autoComplete="nickname"
                     required
                   />

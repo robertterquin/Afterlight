@@ -1,6 +1,6 @@
 # Afterlight
 
-Browser-first stacking game prototype built with React, TypeScript, and Vite.
+A daily stacking game for desktop and mobile browsers, built with React, TypeScript, and Vite.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ Copy `.env.example` to `.env.local` and add the Supabase project URL and public 
 - Use the pause button or **Escape** to pause and resume.
 - Use the sound button to mute or enable placement feedback; the preference is saved in this browser.
 
-The prototype includes block overlap, perfect placements, height scoring, a speed increase every five stones, miss detection, replay, placement sounds, and settling animations. The fifth consecutive perfect landing awakens the beacon and grows the new block by 32 logical units. Each uninterrupted perfect after that grows it by 18 more units, up to 340; a non-perfect placement resets the streak. Every five perfect placements also lights another beacon detail; this is visual progress only.
+Only the overlapping part of a stone stays on the tower. A perfect landing snaps the stone into place. The fifth consecutive perfect landing awakens the beacon and grows the stone by 32 logical units. Each uninterrupted perfect after that adds 18 more units, up to 340. A non-perfect placement resets the streak.
 
 ## Animation
 
@@ -39,7 +39,7 @@ If a run cannot reach the server (offline, or a server error), its placement tic
 Before enabling ranked play:
 
 1. Enable **Anonymous sign-ins** in Supabase Authentication settings.
-2. Apply `supabase/migrations/20261112034907_leaderboard_schema.sql` to the project.
+2. Apply all migrations in `supabase/migrations/` in timestamp order. The score function requires the tower profile migration.
 3. Deploy `supabase/functions/submit-score` with JWT verification enabled.
 4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel. The legacy anon key is also supported as a fallback.
 

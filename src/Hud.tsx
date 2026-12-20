@@ -119,22 +119,24 @@ const LABEL_GAP = 22
 export function HeightLadder({ entries, height }: { entries: LeaderboardEntry[]; height: number }) {
   const you = entries.find((entry) => entry.is_you)
   const marks = [
+    { key: 'you', label: 'You', value: height, tone: 'you' },
     ...entries.filter((entry) => entry.rank <= 3 && !entry.is_you).map((entry) => ({
       key: `rank-${entry.rank}`, label: entry.display_name, value: entry.height, tone: `rank-${entry.rank}`,
     })),
     ...(you ? [{ key: 'best', label: 'Your best', value: you.height, tone: 'best' }] : []),
   ]
-  const top = Math.max(height, ...marks.map((mark) => mark.value)) + 2
+  const top = Math.max(...marks.map((mark) => mark.value)) + 2
   const position = (value: number) => LADDER_HEIGHT - (value / top) * LADDER_HEIGHT
 
   const placed = [...marks]
     .sort((a, b) => b.value - a.value)
-    .reduce<Array<(typeof marks)[number] & { y: number }>>((list, mark) => {
+    .reduce<Array<(typeof marks)[number] & { y: number }>>((list, mark, index) => {
       const y = Math.max(position(mark.value), (list.at(-1)?.y ?? -Infinity) + LABEL_GAP)
-      return [...list, { ...mark, y: Math.min(y, LADDER_HEIGHT - LABEL_GAP) }]
+      const bottom = LADDER_HEIGHT - (marks.length - index - 1) * LABEL_GAP
+      return [...list, { ...mark, y: Math.min(y, bottom) }]
     }, [])
-  const youY = position(height)
-  const ariaLabel = `Height ladder: you at ${height}${marks.map((mark) => `, ${mark.label} ${mark.value}`).join('')}`
+  const youY = placed.find((mark) => mark.key === 'you')!.y
+  const ariaLabel = `Height ladder: ${marks.map((mark) => `${mark.label} ${mark.value}`).join(', ')}`
 
   return (
     <div className="height-ladder" role="img" aria-label={ariaLabel} style={{ height: LADDER_HEIGHT }}>
@@ -146,20 +148,17 @@ export function HeightLadder({ entries, height }: { entries: LeaderboardEntry[];
         transition={{ type: 'spring', stiffness: 120, damping: 22 }}
       />
       {placed.map((mark) => (
-        <span key={mark.key} className={`ladder-mark is-${mark.tone}`} style={{ top: mark.y }}>
+        <motion.span
+          key={mark.key}
+          className={`ladder-mark is-${mark.tone}`}
+          initial={false}
+          animate={{ top: mark.y }}
+          transition={{ type: 'spring', stiffness: 120, damping: 22 }}
+        >
           <span className="ladder-label">{mark.label} · <b className="num">{mark.value}</b></span>
           <i />
-        </span>
+        </motion.span>
       ))}
-      <motion.span
-        className="ladder-mark is-you"
-        initial={false}
-        animate={{ top: youY }}
-        transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-      >
-        <span className="ladder-label">You · <b className="num">{height}</b></span>
-        <i />
-      </motion.span>
     </div>
   )
 }

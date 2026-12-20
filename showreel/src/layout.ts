@@ -29,6 +29,12 @@ export const LAYOUTS: Record<Format, Layout> = {
 
 export const OVERSCAN = 0.3
 
+export function bounds(layout: Layout, extra = 1) {
+  const padX = layout.Vw * OVERSCAN * extra
+  const padY = layout.Vh * OVERSCAN * extra
+  return { left: layout.x0 - padX, right: layout.x0 + layout.Vw + padX, top: -padY, bottom: layout.Vh + padY }
+}
+
 export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 export const smoothstep = (from: number, to: number, value: number) => {

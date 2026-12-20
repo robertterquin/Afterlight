@@ -110,5 +110,5 @@ There is no separate tutorial; the drop hint explains the only control.
 - **Scores:** the browser never writes a ranked score directly. The score endpoint replays and validates every run first.
 - **Empty players:** every visit signs in an anonymous player. A daily job (04:17 UTC) removes anonymous players who never saved a score, kept their generated name, and haven't been back for 7 days. If one returns, the game simply starts a new player.
 - **Saved on the device:** the sound setting, the daily streak, and any runs not yet sent to the server. Ranked scores need a connection.
-- **Tests:** `npm test` runs the streak rules tests.
-- **Showreel:** a 15-second promo video lives in `showreel/` as a separate Remotion project.
+- `npm test` checks replay verification, daily streaks, pending scores and zodiac dates.
+- The separate Remotion project in `showreel/` renders a 20-second promo in landscape and portrait formats.

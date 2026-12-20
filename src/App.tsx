@@ -4,6 +4,7 @@ import afterlightMark from './assets/afterlight-mark.svg'
 import { Leaderboard } from './DailyLeaderboard'
 import { createSoundBoard, type Cue } from './sound'
 import { readStreak, saveClimb, summarize } from './streak'
+import { rememberPendingRun } from './pendingRuns'
 import { brightestStar, zodiacForDate, type Zodiac } from './zodiac'
 import { drawShareCard, shareText, type ShareCardInput } from './shareCard'
 import { HeightLadder, ReadyOverlay, StreakPill } from './Hud'
@@ -2173,6 +2174,7 @@ function App() {
   const [sounds] = useState(createSoundBoard)
   const runIdRef = useRef(0)
   const autoSubmittedRunRef = useRef(-1)
+  const boardRequestRef = useRef(0)
   const resumeAfterLeaderboardRef = useRef(false)
   const startWakeTimerRef = useRef<number | null>(null)
 
@@ -2182,8 +2184,16 @@ function App() {
   }, [game, soundEnabled])
 
   const commitGame = useCallback((next: GameState) => {
-    if (gameRef.current.challenge.date !== next.challenge.date) setLeaderboardEntries([])
+    if (gameRef.current.challenge.date !== next.challenge.date) {
+      setLeaderboardEntries([])
+      setYesterdayRank(null)
+    }
     if (next.phase === 'over' && gameRef.current.phase !== 'over' && heightOf(next) >= 1) {
+      if (import.meta.env.VITE_SUPABASE_URL && (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY)) {
+        rememberPendingRun(next.challenge.date, {
+          placementTicks: next.placementTicks, height: heightOf(next), perfects: next.perfects,
+        })
+      }
       const { record, firstToday } = saveClimb(next.challenge.date)
       setStreakRecord(record)
       if (firstToday && record.run >= 2) setStreakKeptDay(record.run)
@@ -2193,19 +2203,22 @@ function App() {
   }, [])
 
   const refreshLeaderboard = useCallback(async (challengeDate: string) => {
+    if (gameRef.current.challenge.date !== challengeDate) return
+    const request = ++boardRequestRef.current
+    const isCurrent = () => boardRequestRef.current === request && gameRef.current.challenge.date === challengeDate
     setLeaderboardLoading(true)
     setLeaderboardError(null)
     try {
       const { getDailyLeaderboard, isConfigured } = await import('./leaderboard')
       if (!isConfigured()) throw new Error('Add the Supabase URL and publishable key to enable the daily board.')
       const entries = await getDailyLeaderboard(challengeDate)
-      if (gameRef.current.challenge.date === challengeDate) setLeaderboardEntries(entries)
+      if (isCurrent()) setLeaderboardEntries(entries)
     } catch (cause) {
-      if (gameRef.current.challenge.date === challengeDate) {
+      if (isCurrent()) {
         setLeaderboardError(cause instanceof Error ? cause.message : 'Could not load today’s board.')
       }
     } finally {
-      if (gameRef.current.challenge.date === challengeDate) setLeaderboardLoading(false)
+      if (isCurrent()) setLeaderboardLoading(false)
     }
   }, [])
 
@@ -2214,13 +2227,16 @@ function App() {
     void (async () => {
       try {
         const { connectAnonymousPlayer, isConfigured, retryPendingRuns } = await import('./leaderboard')
+        if (cancelled) return
         if (!isConfigured()) {
           setLeaderboardError('Add your Supabase URL and publishable key to enable the daily board.')
           setLeaderboardLoading(false)
           return
         }
         const { id, name } = await connectAnonymousPlayer()
-        await retryPendingRuns()
+        if (cancelled) return
+        const current = gameRef.current
+        await retryPendingRuns(current.phase === 'over' ? current.placementTicks : null, current.challenge.date)
         if (cancelled) return
         setPlayerId(id)
         setPlayerName(name)
@@ -2370,7 +2386,6 @@ function App() {
         if (runIdRef.current === submissionRunId) setSubmissionStatus('offline')
         return
       }
-      api.rememberPendingRun(finishedGame.challenge.date, finishedGame.placementTicks, heightOf(finishedGame))
       let userId = playerId
       if (!userId) {
         const player = await api.connectAnonymousPlayer()
@@ -2401,7 +2416,8 @@ function App() {
   }, [authInitialized, game, submitRun])
 
   const you = leaderboardEntries.find((entry) => entry.is_you)
-  const runRank = game.phase === 'over' && you && you.height === heightOf(game) ? you.rank : null
+  const runRank = game.phase === 'over' && you && you.height === heightOf(game) && you.perfects === game.perfects
+    ? you.rank : null
 
   const shareFileRef = useRef<File | null>(null)
   useEffect(() => {
@@ -2468,6 +2484,14 @@ function App() {
     }
     resumeAfterLeaderboardRef.current = false
   }, [commitGame])
+
+  useEffect(() => {
+    if (!leaderboardOpen) return
+    const mobile = window.matchMedia('(max-width: 900px)')
+    const onResize = () => { if (!mobile.matches) closeLeaderboard() }
+    mobile.addEventListener('change', onResize)
+    return () => mobile.removeEventListener('change', onResize)
+  }, [closeLeaderboard, leaderboardOpen])
 
   const updatePlayerName = useCallback(async (name: string) => {
     if (!playerId) throw new Error('Player profile is still connecting.')
@@ -2562,11 +2586,15 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target
+      if (event.code === 'Escape' && leaderboardOpen) {
+        if (!event.repeat) closeLeaderboard()
+        return
+      }
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
       if (event.code === 'Escape') {
-        if (leaderboardOpen) {
-          closeLeaderboard()
-          return
-        }
+        if (event.repeat) return
         const current = gameRef.current
         if (current.phase === 'playing') {
           playSound({ kind: 'tap', high: false })
@@ -2579,11 +2607,11 @@ function App() {
         return
       }
 
-      const target = event.target
-      if (target instanceof HTMLElement && target.closest('button')) return
+      if (leaderboardOpen || (target instanceof HTMLElement && target.closest('button, a'))) return
 
       if (event.code === 'Space') {
         event.preventDefault()
+        if (event.repeat) return
         if (gameRef.current.phase === 'ready') start()
         else handlePlace()
       }
@@ -2601,7 +2629,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
     <main className="app-shell">
-      <header className="topbar">
+      <header className="topbar" inert={leaderboardOpen}>
         <a className="brand" href="#top" aria-label="Afterlight home">
           <img className="brand-mark" src={afterlightMark} alt="" aria-hidden="true" />
           <span>AFTERLIGHT</span>
@@ -2658,7 +2686,10 @@ function App() {
         <div
           className={`stage ${game.phase === 'playing' ? 'is-playing' : ''} ${game.phase === 'over' ? 'is-over' : ''} ${isFocusedRun ? 'is-focused' : ''} ${isWaking ? 'is-waking' : ''}`}
           ref={stageRef}
-          onPointerDown={handlePlace}
+          inert={leaderboardOpen}
+          onPointerDown={(event) => {
+            if (event.isPrimary && event.button === 0 && !(event.target as Element).closest('button')) handlePlace()
+          }}
         >
           <GameScene game={game} height={sceneSize.height} viewWidth={sceneSize.viewWidth} isWaking={isWaking} />
 
@@ -2774,6 +2805,7 @@ function App() {
                 className="state-card over-card"
                 role="dialog"
                 aria-labelledby="over-title"
+                inert={!overCardReady}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.15 } }}

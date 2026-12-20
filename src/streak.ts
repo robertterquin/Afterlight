@@ -34,7 +34,7 @@ export function summarize(record: StreakRecord, today: string): Streak {
 }
 
 export function addClimb(record: StreakRecord, today: string): { record: StreakRecord; firstToday: boolean } {
-  if (record.last === today) return { record, firstToday: false }
+  if (record.last && record.last >= today) return { record, firstToday: false }
   const continues = record.last !== null && dayNumber(today) - dayNumber(record.last) === 1
   const run = continues ? record.run + 1 : 1
   return {

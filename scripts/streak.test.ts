@@ -35,3 +35,8 @@ test('a missed day breaks the streak but keeps the best', () => {
 test('the streak crosses month boundaries', () => {
   assert.equal(climb(empty, '2026-11-30', '2026-12-01').run, 2)
 })
+
+test('an older run finishing in another tab cannot roll the streak back', () => {
+  const record = climb(empty, '2026-11-30', '2026-12-01')
+  assert.deepEqual(addClimb(record, '2026-11-30'), { record, firstToday: false })
+})
